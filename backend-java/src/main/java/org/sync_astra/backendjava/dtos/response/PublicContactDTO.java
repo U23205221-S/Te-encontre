@@ -12,4 +12,6 @@ import lombok.NoArgsConstructor;
 public class PublicContactDTO {
     private String label;
     private String telUri;
+    private String targetRole;
+    private Integer targetIndex;
 }

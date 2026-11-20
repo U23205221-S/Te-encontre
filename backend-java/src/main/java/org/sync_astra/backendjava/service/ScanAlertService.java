@@ -10,11 +10,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
+import org.sync_astra.backendjava.dtos.request.PublicSosDispatchRequestDTO;
 import org.sync_astra.backendjava.dtos.request.ScanAlertPart2RequestDTO;
 import org.sync_astra.backendjava.dtos.request.ScanAlertRequestDTO;
 import org.sync_astra.backendjava.dtos.response.GuardianAlertDTO;
 import org.sync_astra.backendjava.dtos.response.PublicAssistanceDTO;
 import org.sync_astra.backendjava.dtos.response.PublicContactDTO;
+import org.sync_astra.backendjava.dtos.response.PublicSosDispatchResponseDTO;
 import org.sync_astra.backendjava.mapper.mapperImpl.BadgeMapper;
 import org.sync_astra.backendjava.mapper.mapperImpl.ScanAlertMapper;
 import org.sync_astra.backendjava.model.Badge;
@@ -315,22 +317,25 @@ public class ScanAlertService {
                 : Instant.now();
 
         Guardians primary = resolvePrimaryGuardian(badge);
-        PublicContactDTO primaryContact = primary != null && StringUtils.hasText(primary.getPhone())
-                ? PublicContactDTO.builder().label("Apoderado Titular").telUri("tel:" + primary.getPhone()).build()
-                : PublicContactDTO.builder().label("Apoderado Titular").telUri(null).build();
+        PublicContactDTO primaryContact = PublicContactDTO.builder()
+                .label("Apoderado Titular")
+                .telUri(primary != null && StringUtils.hasText(primary.getPhone()) ? "tel:" + primary.getPhone() : null)
+                .targetRole("PRIMARY")
+                .targetIndex(0)
+                .build();
 
         List<PublicContactDTO> auxiliaryContacts = new ArrayList<>();
         String emergencyLineUri = null;
-        if (status == AlertStatus.ESCALATED && badge != null && badge.getGuardians() != null) {
-            int index = 1;
-            for (Guardians g : badge.getGuardians()) {
-                if (!g.isLegalRepresentative() && StringUtils.hasText(g.getPhone())) {
-                    auxiliaryContacts.add(PublicContactDTO.builder()
-                            .label("Apoderado Auxiliar " + index)
-                            .telUri("tel:" + g.getPhone())
-                            .build());
-                    index++;
-                }
+        if (status == AlertStatus.ESCALATED) {
+            List<Guardians> auxiliaries = resolveAuxiliaryGuardians(badge);
+            for (int i = 0; i < auxiliaries.size(); i++) {
+                Guardians g = auxiliaries.get(i);
+                auxiliaryContacts.add(PublicContactDTO.builder()
+                        .label("Apoderado Auxiliar " + (i + 1))
+                        .telUri(StringUtils.hasText(g.getPhone()) ? "tel:" + g.getPhone() : null)
+                        .targetRole("AUXILIARY")
+                        .targetIndex(i)
+                        .build());
             }
             emergencyLineUri = "tel:114";
         }
@@ -376,6 +381,92 @@ public class ScanAlertService {
                 .reporterPhone(reporterPhone)
                 .alreadyConfirmed(alreadyConfirmed)
                 .build();
+    }
+
+    @Transactional
+    public PublicSosDispatchResponseDTO sendManualPublicSos(UUID alertUuid, PublicSosDispatchRequestDTO request) {
+        ScanAlert alert = scanAlertRepository.findWithBadgeByUuid(alertUuid)
+                .orElseThrow(() -> new EntityNotFoundException("Alerta no encontrada con UUID: " + alertUuid));
+
+        Badge badge = alert.getBadge();
+        if (badge == null) {
+            throw new EntityNotFoundException("Familiar asociado no encontrado para la alerta: " + alertUuid);
+        }
+
+        if (request.getLatitude() != null && request.getLongitude() != null) {
+            alert.setLatitude(request.getLatitude());
+            alert.setLongitude(request.getLongitude());
+            if (request.getGpsAccuracyMeters() != null) {
+                alert.setGpsAccuracyMeters(request.getGpsAccuracyMeters());
+            }
+            scanAlertRepository.save(alert);
+        }
+
+        String roleKey = request.getTargetRole() != null ? request.getTargetRole().trim().toUpperCase(Locale.ROOT) : "";
+        Guardians target;
+        String auditRole;
+        String targetLabel;
+        boolean isEscalationEmail;
+
+        if ("PRIMARY".equals(roleKey)) {
+            target = resolvePrimaryGuardian(badge);
+            if (target == null) {
+                throw new EntityNotFoundException("No se encontró un apoderado titular registrado.");
+            }
+            auditRole = "PRIMARY_GUARDIAN";
+            targetLabel = "apoderado titular";
+            isEscalationEmail = false;
+        } else if ("AUXILIARY".equals(roleKey)) {
+            if (alert.getStatus() != AlertStatus.ESCALATED) {
+                throw new AccessDeniedException("Los contactos auxiliares solo están disponibles después del escalamiento de 120 segundos.");
+            }
+            List<Guardians> auxiliaries = resolveAuxiliaryGuardians(badge);
+            int idx = request.getAuxiliaryIndex() != null ? request.getAuxiliaryIndex() : 0;
+            if (idx < 0 || idx >= auxiliaries.size()) {
+                throw new IllegalArgumentException("Contacto auxiliar no encontrado.");
+            }
+            target = auxiliaries.get(idx);
+            auditRole = "AUXILIARY_GUARDIAN";
+            targetLabel = "apoderado auxiliar " + (idx + 1);
+            isEscalationEmail = true;
+        } else {
+            throw new IllegalArgumentException("Rol de destino SOS inválido.");
+        }
+
+        String html = buildAlertEmailHtml(
+                target,
+                NameUtils.extractFirstName(badge.getFullName()),
+                alert.getPhotoReport(),
+                alert.getLatitude(),
+                alert.getLongitude(),
+                buildConfirmationUrl(alert.getUuid(), alert.getConfirmationToken()),
+                isEscalationEmail
+        );
+
+        emailOrchestratorService.sendManageEmail(
+                "GUARDIANS",
+                target.getUuid(),
+                target.getEmail(),
+                "🚨 ALERTA SOS INMEDIATA - Ubicación actualizada del ciudadano",
+                html,
+                auditRole
+        );
+
+        return PublicSosDispatchResponseDTO.builder()
+                .alertUuid(alert.getUuid())
+                .targetRole(roleKey)
+                .targetLabel(targetLabel)
+                .message("Se ha notificado al " + targetLabel + ". La ubicación fue enviada correctamente.")
+                .build();
+    }
+
+    private List<Guardians> resolveAuxiliaryGuardians(Badge badge) {
+        if (badge == null || badge.getGuardians() == null) {
+            return List.of();
+        }
+        return badge.getGuardians().stream()
+                .filter(g -> !g.isLegalRepresentative())
+                .toList();
     }
 
     private Guardians resolvePrimaryGuardian(Badge badge) {
