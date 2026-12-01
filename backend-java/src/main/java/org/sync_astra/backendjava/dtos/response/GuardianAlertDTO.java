@@ -31,5 +31,6 @@ public class GuardianAlertDTO {
     private String photoReport;
     private String reporterName;
     private String reporterPhone;
+    private String encounterDescription;
     private boolean alreadyConfirmed;
 }

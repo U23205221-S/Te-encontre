@@ -376,4 +376,66 @@ class AlertSosAndEscalationTest {
                 eq("GUARDIANS"), eq(aux1.getUuid()), eq("carlos@example.com"), anyString(), anyString(), eq("AUXILIARY_GUARDIAN")
         );
     }
+
+    @Test
+    void part2_persistsEscapedEncounterDescriptionAndNotifiesPrimaryWithoutRequiringDniOrPhone() {
+        UUID alertUuid = UUID.randomUUID();
+        ScanAlert activeAlert = ScanAlert.builder()
+                .id(90L).uuid(alertUuid).badge(badge).status(AlertStatus.ACTIVE)
+                .scannedAt(LocalDateTime.now()).expiresAt(Instant.now().plusSeconds(110))
+                .latitude(-12.0464).longitude(-77.0428)
+                .dniReporter("anónimo").fullNameReporter("anónimo").phoneReporter("anónimo")
+                .build();
+
+        when(scanAlertRepository.findByUuid(alertUuid)).thenReturn(Optional.of(activeAlert));
+        when(scanAlertRepository.save(any(ScanAlert.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ScanAlertPart2RequestDTO req = ScanAlertPart2RequestDTO.builder()
+                .encounterDescription("  Cerca de la entrada <script>alert(1)</script> tranquilo  ")
+                .build();
+
+        scanAlertService.processAndSendAlertPart2(alertUuid, req);
+
+        assertEquals("Cerca de la entrada <script>alert(1)</script> tranquilo", activeAlert.getEncounterDescription());
+        verify(emailOrchestratorService, times(1)).sendManageEmail(
+                eq("GUARDIANS"),
+                eq(primary.getUuid()),
+                eq("ana@example.com"),
+                anyString(),
+                argThat(html -> html.contains("Cerca de la entrada &lt;script&gt;alert(1)&lt;/script&gt; tranquilo")
+                        && !html.contains("<script>")
+                        && html.contains("https://www.google.com/maps?q=-12.046400,-77.042800")),
+                eq("PRIMARY_GUARDIAN")
+        );
+    }
+
+    @Test
+    void processAndSendAlert_missingCoordsAndDescription_rendersSafeFallbacksWithoutBrokenMapLink() throws Exception {
+        ScanAlertRequestDTO request = ScanAlertRequestDTO.builder()
+                .latitude(0.0).longitude(0.0).nameDevice("Chrome").ipAddress("127.0.0.1")
+                .faceVector(new float[128]).build();
+        MockMultipartFile file = new MockMultipartFile("file", "capture.jpg", "image/jpeg", new byte[]{1, 2});
+
+        when(imageStorageService.uploadImage(any(), eq("reports"))).thenReturn("https://cdn.example.com/rep.jpg");
+        when(scanAlertMapper.toModel(any())).thenReturn(new ScanAlert());
+        when(scanAlertRepository.save(any(ScanAlert.class))).thenAnswer(inv -> {
+            ScanAlert a = inv.getArgument(0);
+            a.setId(101L);
+            if (a.getUuid() == null) a.setUuid(UUID.randomUUID());
+            return a;
+        });
+
+        scanAlertService.processAndSendAlert(badge, file, request);
+
+        verify(emailOrchestratorService, times(1)).sendManageEmail(
+                eq("GUARDIANS"),
+                eq(primary.getUuid()),
+                eq("ana@example.com"),
+                anyString(),
+                argThat(html -> html.contains("Sin descripción adicional")
+                        && html.contains("Ubicación GPS no disponible")
+                        && !html.contains("google.com/maps?q=0.0")),
+                eq("PRIMARY_GUARDIAN")
+        );
+    }
 }
