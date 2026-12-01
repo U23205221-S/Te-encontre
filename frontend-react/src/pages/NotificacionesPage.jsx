@@ -16,6 +16,7 @@ import {
   fetchPublicAlertStatus,
 } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import NearbyPoliceButton from '../components/NearbyPoliceButton';
 
 const formatTime = (value) => {
   if (!value) return '—';
@@ -278,10 +279,13 @@ const NotificacionesPage = () => {
             Revisa alertas SOS y novedades importantes de tus familiares registrados.
           </p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-white px-3.5 py-1.5 text-xs font-bold text-text-primary shadow-sm">
-          <Bell size={14} className="text-brand-600" />
-          {alerts.filter((a) => a.status === 'ACTIVE').length} activa(s)
-        </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <NearbyPoliceButton compact />
+          <span className="inline-flex items-center gap-2 rounded-full border border-surface-border bg-white px-3.5 py-1.5 text-xs font-bold text-text-primary shadow-sm">
+            <Bell size={14} className="text-brand-600" />
+            {alerts.filter((a) => a.status === 'ACTIVE').length} activa(s)
+          </span>
+        </div>
       </div>
 
       {error && (
@@ -389,9 +393,19 @@ const NotificacionesPage = () => {
               <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
                 <div className="rounded-xl border border-surface-border bg-surface-soft p-4">
                   <p className="mb-2 text-xs font-bold uppercase text-text-muted">Ubicación compartida</p>
-                  <p className="font-mono text-xs text-text-primary">
-                    Lat: {selectedAlert.latitude} · Lon: {selectedAlert.longitude}
-                  </p>
+                  {selectedAlert.googleMapsLink ? (
+                    <p className="font-mono text-xs text-text-primary">
+                      Lat: {selectedAlert.latitude} · Lon: {selectedAlert.longitude}
+                    </p>
+                  ) : (
+                    <p className="text-xs font-medium text-text-muted">Ubicación GPS no disponible</p>
+                  )}
+                  <div className="mt-4 border-t border-surface-border pt-3">
+                    <p className="text-xs font-bold uppercase text-text-muted">Descripción del encuentro</p>
+                    <p className="mt-1 whitespace-pre-line break-words text-sm text-text-primary">
+                      {selectedAlert.encounterDescription || 'Sin descripción adicional'}
+                    </p>
+                  </div>
                   {selectedAlert.reporterPhone && (
                     <div className="mt-4 flex items-center justify-between border-t border-surface-border pt-3">
                       <div>

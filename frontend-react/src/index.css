@@ -133,3 +133,20 @@ code {
   margin: 0 auto;
   object-fit: contain;
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: min(36rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 29, 77, 0.55);
+  backdrop-filter: blur(4px);
+}

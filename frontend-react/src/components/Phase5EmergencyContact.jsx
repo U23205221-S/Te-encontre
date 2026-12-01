@@ -8,8 +8,10 @@ import {
   BellRing,
   Siren,
   Loader2,
+  BookOpen,
 } from 'lucide-react';
 import { fetchPublicAlertStatus, sendPublicSosAlert } from '../lib/api';
+import AssistanceGuideDialog from './AssistanceGuideDialog';
 
 const computeRemainingSeconds = (expiresAt) => {
   if (!expiresAt) return 120;
@@ -44,6 +46,7 @@ const Phase5EmergencyContact = ({ badgeData, onClose }) => {
   const [timeLeft, setTimeLeft] = useState(() => computeRemainingSeconds(assistance?.expiresAt));
   const [sendingTargetKey, setSendingTargetKey] = useState(null);
   const [sosFeedback, setSosFeedback] = useState(null); // { type: 'success' | 'error', message }
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   const alertUuid = assistance?.alertUuid;
   const alertStatus = assistance?.alertStatus || 'ACTIVE';
@@ -305,8 +308,24 @@ const Phase5EmergencyContact = ({ badgeData, onClose }) => {
               </div>
             </div>
           )}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setIsGuideOpen(true)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white px-4 py-3 text-sm font-extrabold text-brand-800 shadow-sm transition-colors hover:bg-brand-50"
+            >
+              <BookOpen className="h-4 w-4 text-brand-600" aria-hidden="true" />
+              Guía de asistencia
+            </button>
+          </div>
         </div>
       </div>
+
+      <AssistanceGuideDialog
+        open={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        emergencyLineUri={emergencyLineUri}
+      />
     </div>
   );
 };

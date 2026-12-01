@@ -20,6 +20,7 @@ import {
 } from '../lib/api';
 import QRGenerado from '../components/QRGenerado';
 import PrivacyConsentModal from '../components/PrivacyConsentModal';
+import NearbyPoliceButton from '../components/NearbyPoliceButton';
 
 const formatDate = (value) => {
   if (!value) return '—';
@@ -122,9 +123,12 @@ const MisFamiliaresPage = () => {
             Administra los códigos QR activos y el consentimiento informado de tus familiares registrados.
           </p>
         </div>
-        <Link to="/?action=registro" className="ui-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold">
-          <Users size={16} /> Registrar familiar
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <NearbyPoliceButton compact />
+          <Link to="/?action=registro" className="ui-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold">
+            <Users size={16} /> Registrar familiar
+          </Link>
+        </div>
       </div>
 
       {error && (
