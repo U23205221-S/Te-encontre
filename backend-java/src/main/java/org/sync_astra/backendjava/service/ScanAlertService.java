@@ -323,12 +323,12 @@ public class ScanAlertService {
                 </body>
                 </html>
                 """
+                    .replace("{{seccion_ubicacion}}", locationSection)
                     .replace("{{nombre_apoderado}}", escapeHtml(guardian.getName() != null ? guardian.getName() : "Familiar"))
                     .replace("{{nombre_familiar}}", escapeHtml(firstName))
-                    .replace("{{descripcion_encuentro}}", escapeHtml(descripcionEncuentro))
-                    .replace("{{seccion_ubicacion}}", locationSection)
                     .replace("{{nombre_reportante}}", escapeHtml(nombreReportante))
-                    .replace("{{telefono_reportante}}", escapeHtml(telefonoReportante));
+                    .replace("{{telefono_reportante}}", escapeHtml(telefonoReportante))
+                    .replace("{{descripcion_encuentro}}", escapeHtml(descripcionEncuentro));
 
             emailOrchestratorService.sendManageEmail("GUARDIANS", guardian.getUuid(), guardian.getEmail(), subject, htmlContent, role);
         }
@@ -600,11 +600,11 @@ public class ScanAlertService {
         """
                 .replace("{{headline}}", headline)
                 .replace("{{intro}}", intro)
-                .replace("{{nombre_apoderado}}", escapeHtml(guardian.getName() != null ? guardian.getName() : "Familiar"))
-                .replace("{{nombre_persona_encontrada}}", escapeHtml(firstName))
-                .replace("{{descripcion_encuentro}}", safeDescription)
                 .replace("{{foto_reporte}}", escapeHtml(photoReport != null ? photoReport : ""))
                 .replace("{{bloque_ubicacion}}", locationHtml)
-                .replace("{{url_confirmacion}}", confirmationUrl);
+                .replace("{{url_confirmacion}}", confirmationUrl)
+                .replace("{{nombre_apoderado}}", escapeHtml(guardian.getName() != null ? guardian.getName() : "Familiar"))
+                .replace("{{nombre_persona_encontrada}}", escapeHtml(firstName))
+                .replace("{{descripcion_encuentro}}", safeDescription);
     }
 }
