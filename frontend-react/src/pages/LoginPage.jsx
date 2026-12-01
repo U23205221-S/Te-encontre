@@ -1,14 +1,21 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Loader2, Eye, EyeOff } from 'lucide-react';
 
 const LoginPage = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login: handleLogin, isLoading } = useAuth();
   const [form, setForm] = useState({ dni: '', passwordHash: '' });
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  const rawFrom = location.state?.from;
+  const redirectTo =
+    typeof rawFrom === 'string' && rawFrom.startsWith('/') && !rawFrom.startsWith('//')
+      ? rawFrom
+      : '/';
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -31,7 +38,7 @@ const LoginPage = () => {
       return;
     }
 
-    navigate('/');
+    navigate(redirectTo, { replace: true });
   };
 
   return (

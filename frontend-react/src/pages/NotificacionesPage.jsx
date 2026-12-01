@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import {
   confirmMyAlert,
-  confirmPublicAlertByToken,
   fetchMyAlerts,
   fetchPublicAlertStatus,
 } from '../lib/api';
@@ -58,7 +57,7 @@ const NotificacionesPage = () => {
     ? alerts.some((a) => a.alertUuid === queryAlertUuid)
     : false;
   const shouldShowTokenCard =
-    hasTokenParams && (!sessionUser || (!isLoading && !requestedAlertInInbox));
+    Boolean(sessionUser) && hasTokenParams && !isLoading && !requestedAlertInInbox;
 
   useEffect(() => {
     const timer = setInterval(() => setNowSeconds(Date.now()), 1000);
@@ -130,13 +129,11 @@ const NotificacionesPage = () => {
     null;
 
   const handleConfirm = async (alertUuid) => {
-    if (confirming) return;
+    if (confirming || !sessionUser) return;
     try {
       setConfirming(true);
       setError('');
-      const updated = sessionUser
-        ? await confirmMyAlert(alertUuid, queryToken)
-        : await confirmPublicAlertByToken(alertUuid, queryToken);
+      const updated = await confirmMyAlert(alertUuid, queryToken);
 
       setAlerts((prev) => prev.map((a) => (a.alertUuid === updated.alertUuid ? updated : a)));
       setTokenConfirmedAlert(updated);
@@ -147,7 +144,22 @@ const NotificacionesPage = () => {
     }
   };
 
-  if (shouldShowTokenCard || !sessionUser) {
+  if (!sessionUser) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-12 text-text-body">
+        <div className="rounded-card border border-surface-border bg-white p-6 text-center shadow-card md:p-8">
+          <p className="text-sm text-text-muted">
+            Inicia sesión como apoderado para revisar y confirmar tus alertas SOS.
+          </p>
+          <Link to="/login" className="ui-btn-primary mt-4 inline-flex px-6 py-2.5 text-sm font-bold">
+            Iniciar sesión
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (shouldShowTokenCard) {
     const isTokenConfirmed =
       activeTokenConfirmed?.status === 'CONFIRMED' ||
       activePublicStatus?.alertStatus === 'CONFIRMED';

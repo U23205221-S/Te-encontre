@@ -26,13 +26,6 @@ public class AlertController {
         return ResponseEntity.ok(scanAlertService.getPublicAlertStatus(alertUuid));
     }
 
-    @PostMapping("/public/{alertUuid}/confirm")
-    public ResponseEntity<GuardianAlertDTO> confirmByToken(
-            @PathVariable UUID alertUuid,
-            @RequestParam("token") UUID confirmationToken) {
-        return ResponseEntity.ok(scanAlertService.confirmAlert(alertUuid, confirmationToken, null));
-    }
-
     @PostMapping("/public/{alertUuid}/sos")
     public ResponseEntity<PublicSosDispatchResponseDTO> sendPublicSos(
             @PathVariable UUID alertUuid,

@@ -40,7 +40,14 @@ function AppShell() {
               </RequireAuth>
             }
           />
-          <Route path="/notificaciones" element={<NotificacionesPage />} />
+          <Route
+            path="/notificaciones"
+            element={
+              <RequireAuth>
+                <NotificacionesPage />
+              </RequireAuth>
+            }
+          />
         </Routes>
       </main>
       {shouldShowGlobalFooter ? <Footer /> : null}
