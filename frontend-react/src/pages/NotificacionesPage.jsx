@@ -402,7 +402,7 @@ const NotificacionesPage = () => {
                   )}
                   <div className="mt-4 border-t border-surface-border pt-3">
                     <p className="text-xs font-bold uppercase text-text-muted">Descripción del encuentro</p>
-                    <p className="mt-1 text-sm text-text-primary">
+                    <p className="mt-1 whitespace-pre-line break-words text-sm text-text-primary">
                       {selectedAlert.encounterDescription || 'Sin descripción adicional'}
                     </p>
                   </div>

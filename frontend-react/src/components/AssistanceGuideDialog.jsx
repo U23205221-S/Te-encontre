@@ -36,7 +36,13 @@ const ASSISTANCE_STEPS = [
 
 const AssistanceGuideDialog = ({ open, onClose, emergencyLineUri = 'tel:114' }) => {
   const dialogRef = useRef(null);
+  const returnButtonRef = useRef(null);
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -44,6 +50,7 @@ const AssistanceGuideDialog = ({ open, onClose, emergencyLineUri = 'tel:114' }) 
 
     if (open && !dialog.open) {
       dialog.showModal();
+      returnButtonRef.current?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -55,7 +62,7 @@ const AssistanceGuideDialog = ({ open, onClose, emergencyLineUri = 'tel:114' }) 
 
     const handleClose = () => {
       dialog.returnValue = '';
-      onClose?.();
+      onCloseRef.current?.();
     };
 
     dialog.addEventListener('close', handleClose);
@@ -93,14 +100,14 @@ const AssistanceGuideDialog = ({ open, onClose, emergencyLineUri = 'tel:114' }) 
       dialog.removeEventListener('close', handleClose);
       cleanupOutside?.();
     };
-  }, [onClose]);
+  }, []);
 
   const handleCloseClick = () => {
     const dialog = dialogRef.current;
     if (dialog?.open) {
       dialog.close('back');
     } else {
-      onClose?.();
+      onCloseRef.current?.();
     }
   };
 
@@ -134,7 +141,7 @@ const AssistanceGuideDialog = ({ open, onClose, emergencyLineUri = 'tel:114' }) 
           </button>
         </div>
 
-        <div className="space-y-3 overflow-y-auto bg-surface-base p-5">
+        <div className="space-y-3 overflow-y-auto overscroll-contain bg-surface-base p-5">
           {ASSISTANCE_STEPS.map((step) => (
             <div
               key={step.title}
@@ -165,8 +172,8 @@ const AssistanceGuideDialog = ({ open, onClose, emergencyLineUri = 'tel:114' }) 
           </a>
 
           <button
+            ref={returnButtonRef}
             type="button"
-            autoFocus
             onClick={handleCloseClick}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-sm hover:bg-brand-700"
           >

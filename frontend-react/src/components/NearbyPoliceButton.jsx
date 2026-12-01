@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ExternalLink, Loader2, MapPin, ShieldAlert } from 'lucide-react';
 
 const GENERAL_POLICE_SEARCH_URL = 'https://www.google.com/maps/search/estaciones+de+policia+cercanas';
@@ -6,10 +6,20 @@ const GENERAL_POLICE_SEARCH_URL = 'https://www.google.com/maps/search/estaciones
 const NearbyPoliceButton = ({ compact = false }) => {
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState(null); // { message: string, showFallbackLink: boolean }
+  const [lastMapsUrl, setLastMapsUrl] = useState(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const handleOpenNearbyPolice = () => {
     if (locating) return;
     setNotice(null);
+    setLastMapsUrl(null);
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       setNotice({
@@ -30,15 +40,15 @@ const NearbyPoliceButton = ({ compact = false }) => {
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (position) => {
+        if (!mountedRef.current) return;
         setLocating(false);
         const { latitude, longitude } = position.coords;
         const mapsUrl = `https://www.google.com/maps/search/estaciones+de+policia+cercanas/@${latitude},${longitude},15z`;
-        const opened = window.open(mapsUrl, '_blank', 'noopener,noreferrer');
-        if (!opened) {
-          window.location.assign(mapsUrl);
-        }
+        setLastMapsUrl(mapsUrl);
+        window.open(mapsUrl, '_blank', 'noopener,noreferrer');
       },
       (err) => {
+        if (!mountedRef.current) return;
         setLocating(false);
         if (err?.code === 1) {
           setNotice({
@@ -78,6 +88,18 @@ const NearbyPoliceButton = ({ compact = false }) => {
         <span>{locating ? 'Ubicando comisarías...' : 'Estaciones de policía cercanas'}</span>
         <ExternalLink size={compact ? 12 : 14} aria-hidden="true" />
       </button>
+
+      {lastMapsUrl && (
+        <a
+          href={lastMapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 underline hover:text-brand-900"
+        >
+          Abrir en Google Maps
+          <ExternalLink size={12} aria-hidden="true" />
+        </a>
+      )}
 
       {notice && (
         <div

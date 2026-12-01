@@ -56,9 +56,9 @@ const ReporterStepModal = ({ alertUuid, onSuccess }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-900/40 p-4 backdrop-blur-md">
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-surface-border bg-surface-card shadow-2xl">
-        <div className="flex items-center justify-between border-b border-surface-border bg-brand-50 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-brand-900/40 p-4 backdrop-blur-md">
+      <div className="relative my-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface-card shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between border-b border-surface-border bg-brand-50 px-6 py-4">
           <div className="flex items-center gap-2">
              <span className="relative flex h-3 w-3">
                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-500 opacity-75"></span>
@@ -68,7 +68,7 @@ const ReporterStepModal = ({ alertUuid, onSuccess }) => {
           </div>
         </div>
 
-        <div className="bg-surface-base p-6">
+        <div className="overflow-y-auto overscroll-contain bg-surface-base p-6">
           <p className="mb-6 text-sm text-text-body font-medium leading-relaxed bg-surface-muted p-4 rounded-xl shadow-inner border border-surface-border">
             Para proteger tu seguridad y establecer una conexión directa con los familiares, te invitamos a compartir un dato de contacto. Esto activará una doble alerta y facilitará el reencuentro.
           </p>
