@@ -163,11 +163,14 @@ public class ScanAlertService {
 
     @Transactional
     public GuardianAlertDTO confirmAlert(UUID alertUuid, UUID confirmationToken, String authenticatedDni) {
+        if (!StringUtils.hasText(authenticatedDni)) {
+            throw new AccessDeniedException("Debes iniciar sesión para confirmar esta alerta.");
+        }
+
         ScanAlert alert = scanAlertRepository.findWithBadgeByUuid(alertUuid)
                 .orElseThrow(() -> new EntityNotFoundException("Alerta no encontrada con UUID: " + alertUuid));
 
-        boolean isOwner = authenticatedDni != null
-                && alert.getBadge() != null
+        boolean isOwner = alert.getBadge() != null
                 && alert.getBadge().getUserRegister() != null
                 && authenticatedDni.equals(alert.getBadge().getUserRegister().getDni());
         boolean hasValidToken = confirmationToken != null
@@ -182,13 +185,12 @@ public class ScanAlertService {
         }
 
         Instant now = Instant.now();
-        String actorDni = authenticatedDni != null ? authenticatedDni : "TOKEN_LINK";
         int updated = scanAlertRepository.markConfirmedIfConfirmable(
                 alertUuid,
                 List.of(AlertStatus.ACTIVE, AlertStatus.ESCALATED),
                 AlertStatus.CONFIRMED,
                 now,
-                actorDni
+                authenticatedDni
         );
 
         ScanAlert latest = scanAlertRepository.findWithBadgeByUuid(alertUuid).orElse(alert);
@@ -200,7 +202,7 @@ public class ScanAlertService {
                 latest.setConfirmedAt(now);
             }
             if (latest.getConfirmedByDni() == null) {
-                latest.setConfirmedByDni(actorDni);
+                latest.setConfirmedByDni(authenticatedDni);
             }
             return toGuardianAlertDTO(latest, false);
         }

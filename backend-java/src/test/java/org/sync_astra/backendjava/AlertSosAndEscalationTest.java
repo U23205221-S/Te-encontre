@@ -184,7 +184,7 @@ class AlertSosAndEscalationTest {
     }
 
     @Test
-    void confirmAlert_withPublicTokenLinkReloadsAttachedBadgeAfterAtomicConfirm() {
+    void confirmAlert_withAuthenticatedUserAndTokenReloadsAttachedBadgeAfterAtomicConfirm() {
         UUID alertUuid = UUID.randomUUID();
         UUID token = UUID.randomUUID();
         ScanAlert activeAlert = ScanAlert.builder()
@@ -193,7 +193,7 @@ class AlertSosAndEscalationTest {
                 .latitude(-12.0).longitude(-77.0).build();
         ScanAlert reloadedConfirmed = ScanAlert.builder()
                 .id(58L).uuid(alertUuid).confirmationToken(token).badge(badge)
-                .status(AlertStatus.CONFIRMED).confirmedAt(Instant.now()).confirmedByDni("TOKEN_LINK")
+                .status(AlertStatus.CONFIRMED).confirmedAt(Instant.now()).confirmedByDni("99999999")
                 .scannedAt(activeAlert.getScannedAt()).expiresAt(activeAlert.getExpiresAt())
                 .latitude(-12.0).longitude(-77.0).build();
 
@@ -205,10 +205,10 @@ class AlertSosAndEscalationTest {
                 eq(List.of(AlertStatus.ACTIVE, AlertStatus.ESCALATED)),
                 eq(AlertStatus.CONFIRMED),
                 any(),
-                eq("TOKEN_LINK")
+                eq("99999999")
         )).thenReturn(1);
 
-        GuardianAlertDTO result = scanAlertService.confirmAlert(alertUuid, token, null);
+        GuardianAlertDTO result = scanAlertService.confirmAlert(alertUuid, token, "99999999");
 
         assertEquals(AlertStatus.CONFIRMED, result.getStatus());
         assertEquals(badge.getUuid(), result.getBadgeUuid());
@@ -218,8 +218,20 @@ class AlertSosAndEscalationTest {
         inOrder.verify(scanAlertRepository).findWithBadgeByUuid(alertUuid);
         inOrder.verify(scanAlertRepository).markConfirmedIfConfirmable(
                 eq(alertUuid), eq(List.of(AlertStatus.ACTIVE, AlertStatus.ESCALATED)),
-                eq(AlertStatus.CONFIRMED), any(), eq("TOKEN_LINK"));
+                eq(AlertStatus.CONFIRMED), any(), eq("99999999"));
         inOrder.verify(scanAlertRepository).findWithBadgeByUuid(alertUuid);
+    }
+
+    @Test
+    void confirmAlert_rejectsUnauthenticatedRequestEvenWithValidToken() {
+        UUID alertUuid = UUID.randomUUID();
+        UUID token = UUID.randomUUID();
+
+        assertThrows(AccessDeniedException.class,
+                () -> scanAlertService.confirmAlert(alertUuid, token, null));
+        assertThrows(AccessDeniedException.class,
+                () -> scanAlertService.confirmAlert(alertUuid, token, "   "));
+        verifyNoInteractions(scanAlertRepository);
     }
 
     @Test
@@ -243,10 +255,10 @@ class AlertSosAndEscalationTest {
                 eq(List.of(AlertStatus.ACTIVE, AlertStatus.ESCALATED)),
                 eq(AlertStatus.CONFIRMED),
                 any(),
-                eq("TOKEN_LINK")
+                eq("12345678")
         )).thenReturn(0);
 
-        GuardianAlertDTO result = scanAlertService.confirmAlert(alertUuid, token, null);
+        GuardianAlertDTO result = scanAlertService.confirmAlert(alertUuid, token, "12345678");
 
         assertEquals(AlertStatus.CONFIRMED, result.getStatus());
         assertTrue(result.isAlreadyConfirmed());
