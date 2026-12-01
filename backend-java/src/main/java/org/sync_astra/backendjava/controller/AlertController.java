@@ -1,11 +1,14 @@
 package org.sync_astra.backendjava.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.sync_astra.backendjava.dtos.request.PublicSosDispatchRequestDTO;
 import org.sync_astra.backendjava.dtos.response.GuardianAlertDTO;
 import org.sync_astra.backendjava.dtos.response.PublicAssistanceDTO;
+import org.sync_astra.backendjava.dtos.response.PublicSosDispatchResponseDTO;
 import org.sync_astra.backendjava.service.ScanAlertService;
 
 import java.util.List;
@@ -28,6 +31,13 @@ public class AlertController {
             @PathVariable UUID alertUuid,
             @RequestParam("token") UUID confirmationToken) {
         return ResponseEntity.ok(scanAlertService.confirmAlert(alertUuid, confirmationToken, null));
+    }
+
+    @PostMapping("/public/{alertUuid}/sos")
+    public ResponseEntity<PublicSosDispatchResponseDTO> sendPublicSos(
+            @PathVariable UUID alertUuid,
+            @Valid @RequestBody PublicSosDispatchRequestDTO request) {
+        return ResponseEntity.ok(scanAlertService.sendManualPublicSos(alertUuid, request));
     }
 
     @GetMapping("/my")

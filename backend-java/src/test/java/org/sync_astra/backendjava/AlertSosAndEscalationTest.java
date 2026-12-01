@@ -9,10 +9,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.access.AccessDeniedException;
+import org.sync_astra.backendjava.dtos.request.PublicSosDispatchRequestDTO;
 import org.sync_astra.backendjava.dtos.request.ScanAlertPart2RequestDTO;
 import org.sync_astra.backendjava.dtos.request.ScanAlertRequestDTO;
 import org.sync_astra.backendjava.dtos.response.GuardianAlertDTO;
 import org.sync_astra.backendjava.dtos.response.PublicAssistanceDTO;
+import org.sync_astra.backendjava.dtos.response.PublicSosDispatchResponseDTO;
 import org.sync_astra.backendjava.mapper.mapperImpl.BadgeMapper;
 import org.sync_astra.backendjava.mapper.mapperImpl.ScanAlertMapper;
 import org.sync_astra.backendjava.model.Badge;
@@ -324,5 +326,42 @@ class AlertSosAndEscalationTest {
         assertNotNull(escalateModifying);
         assertTrue(escalateModifying.clearAutomatically());
         assertTrue(escalateModifying.flushAutomatically());
+    }
+
+    @Test
+    void sendManualPublicSos_notifiesSelectedPrimaryOrEscalatedAuxiliaryAndBlocksAuxiliaryBeforeEscalation() {
+        UUID alertUuid = UUID.randomUUID();
+        ScanAlert alert = ScanAlert.builder()
+                .id(88L).uuid(alertUuid).confirmationToken(UUID.randomUUID()).badge(badge)
+                .status(AlertStatus.ACTIVE).latitude(-12.0464).longitude(-77.0428)
+                .photoReport("https://cdn.example.com/rep.jpg")
+                .build();
+
+        when(scanAlertRepository.findWithBadgeByUuid(alertUuid)).thenReturn(Optional.of(alert));
+        when(scanAlertRepository.save(any(ScanAlert.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PublicSosDispatchResponseDTO primaryRes = scanAlertService.sendManualPublicSos(
+                alertUuid,
+                PublicSosDispatchRequestDTO.builder().targetRole("PRIMARY").latitude(-12.05).longitude(-77.05).build()
+        );
+        assertEquals("Se ha notificado al apoderado titular. La ubicación fue enviada correctamente.", primaryRes.getMessage());
+        verify(emailOrchestratorService, times(1)).sendManageEmail(
+                eq("GUARDIANS"), eq(primary.getUuid()), eq("ana@example.com"), anyString(), anyString(), eq("PRIMARY_GUARDIAN")
+        );
+
+        assertThrows(AccessDeniedException.class, () -> scanAlertService.sendManualPublicSos(
+                alertUuid,
+                PublicSosDispatchRequestDTO.builder().targetRole("AUXILIARY").auxiliaryIndex(0).build()
+        ));
+
+        alert.setStatus(AlertStatus.ESCALATED);
+        PublicSosDispatchResponseDTO auxRes = scanAlertService.sendManualPublicSos(
+                alertUuid,
+                PublicSosDispatchRequestDTO.builder().targetRole("AUXILIARY").auxiliaryIndex(0).build()
+        );
+        assertEquals("Se ha notificado al apoderado auxiliar 1. La ubicación fue enviada correctamente.", auxRes.getMessage());
+        verify(emailOrchestratorService, times(1)).sendManageEmail(
+                eq("GUARDIANS"), eq(aux1.getUuid()), eq("carlos@example.com"), anyString(), anyString(), eq("AUXILIARY_GUARDIAN")
+        );
     }
 }

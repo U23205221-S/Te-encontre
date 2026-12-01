@@ -106,6 +106,9 @@ export const checkPublicQr = (qrToken) =>
 export const fetchPublicAlertStatus = (alertUuid) =>
   api.get(`/api/v1/alerts/public/${alertUuid}/status`).then((r) => r.data);
 
+export const sendPublicSosAlert = (alertUuid, payload) =>
+  api.post(`/api/v1/alerts/public/${alertUuid}/sos`, payload).then((r) => r.data);
+
 export const confirmPublicAlertByToken = (alertUuid, token) =>
   api.post(`/api/v1/alerts/public/${alertUuid}/confirm`, null, { params: { token } }).then((r) => r.data);
 
