@@ -12,65 +12,82 @@ import org.sync_astra.backendjava.model.Categories.StatusEmail;
 import org.sync_astra.backendjava.model.NotificationAudit;
 import org.sync_astra.backendjava.repository.NotificationAuditRepository;
 
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class ResendEmailService {
 
+    private static final Pattern SIMPLE_EMAIL_PATTERN =
+            Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+
     private final Resend resend;
     private final NotificationAuditRepository notificationAuditRepository;
 
     @Async
     public CompletableFuture<Boolean> sendEmail(NotificationAudit audit, String to, String subject, String htmlContent) {
-        log.info("Iniciando envío asíncrono de mail a: {}", to);
+        long startNanos = System.nanoTime();
+        log.info("Iniciando envío asíncrono de correo a: {}", to);
 
         NotificationAudit targetAudit = (audit != null && audit.getId() != null)
                 ? notificationAuditRepository.findById(audit.getId()).orElse(audit)
                 : audit;
 
-        targetAudit.setProviderName("Resend");
+        if (targetAudit != null) {
+            targetAudit.setProviderName("Resend");
+        }
 
+        if (to == null || !SIMPLE_EMAIL_PATTERN.matcher(to.trim()).matches()) {
+            log.warn("Envío cancelado por dirección de correo inválida: {}", to);
+            markFailed(targetAudit, "Dirección de correo destinatario inválida o vacía.");
+            return CompletableFuture.completedFuture(false);
+        }
+
+        String normalizedRecipient = to.trim();
         try {
             CreateEmailOptions params = CreateEmailOptions.builder()
-                    // RECUERDA: Usar onboarding@resend.dev para pruebas o un dominio propio verificado
                     .from("SyncAstra <alertas@sync-astra.com>")
-                    .to(to)
+                    .to(normalizedRecipient)
                     .subject(subject)
                     .html(htmlContent)
                     .build();
 
             CreateEmailResponse data = resend.emails().send(params);
-            // Unificamos el log de éxito con el ID de Resend
-            log.info("Email enviado exitosamente a: {}. ID de Resend: {}", to, data.getId());
+            long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+            String providerId = data != null ? data.getId() : null;
+            log.info("Correo aceptado por Resend para {} en {} ms. ID: {}", normalizedRecipient, elapsedMs, providerId);
 
-            targetAudit.setProviderId(data.getId());
-            targetAudit.setStatus(StatusEmail.ENTREGADO);
-            notificationAuditRepository.save(targetAudit);
-
-            log.info("Auditoría actualizada a ENTREGADO para email a: {}", to);
+            if (targetAudit != null) {
+                targetAudit.setProviderId(providerId);
+                targetAudit.setStatus(StatusEmail.ENTREGADO);
+                targetAudit.setErrorMessage(null);
+                notificationAuditRepository.save(targetAudit);
+            }
             return CompletableFuture.completedFuture(true);
 
         } catch (ResendException e) {
-            // Logueamos el error usando SLF4J, pasando la excepción entera al final para ver el StackTrace en consola
-            log.error("Fallo de la API de Resend enviando email a {}: {}", to, e.getMessage(), e);
-            targetAudit.setStatus(StatusEmail.FALLIDO);
-            targetAudit.setErrorMessage(truncateError(e.getMessage()));
-            notificationAuditRepository.save(targetAudit);
-            log.info("Auditoría actualizada a FALLIDO para email a: {}", to);
+            long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+            log.error("Fallo de la API de Resend enviando correo a {} tras {} ms: {}", normalizedRecipient, elapsedMs, e.getMessage(), e);
+            markFailed(targetAudit, e.getMessage());
             return CompletableFuture.completedFuture(false);
 
         } catch (Exception e) {
-            // Red de seguridad para cualquier otro error inesperado (red, nulos, etc.)
-            log.error("Error inesperado en el hilo asíncrono enviando email a {}: {}", to, e.getMessage(), e);
-            targetAudit.setStatus(StatusEmail.FALLIDO);
-            targetAudit.setErrorMessage(truncateError(e.getMessage()));
-            notificationAuditRepository.save(targetAudit);
-            log.info("Auditoría actualizada a FALLIDO para emails a: {}", to);
+            long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
+            log.error("Error inesperado en el hilo asíncrono enviando correo a {} tras {} ms: {}", normalizedRecipient, elapsedMs, e.getMessage(), e);
+            markFailed(targetAudit, e.getMessage());
             return CompletableFuture.completedFuture(false);
         }
+    }
+
+    private void markFailed(NotificationAudit targetAudit, String errorMessage) {
+        if (targetAudit == null) {
+            return;
+        }
+        targetAudit.setStatus(StatusEmail.FALLIDO);
+        targetAudit.setErrorMessage(truncateError(errorMessage));
+        notificationAuditRepository.save(targetAudit);
     }
 
     private String truncateError(String message) {

@@ -87,6 +87,9 @@ public class ScanAlert {
     @Column(name = "gps_accuracy_meters")
     private Double gpsAccuracyMeters;
 
+    @Column(name = "encounter_description", length = 500)
+    private String encounterDescription;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_badge", nullable = false)
     private Badge badge;

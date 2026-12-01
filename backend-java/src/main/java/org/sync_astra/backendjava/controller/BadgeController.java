@@ -88,7 +88,9 @@ public class BadgeController {
         }
     }
     @PostMapping("/scan/{uuid}")
-    public ResponseEntity<PublicAssistanceDTO> alertPart2(@PathVariable UUID uuid, @RequestBody(required = false) ScanAlertPart2RequestDTO request) {
+    public ResponseEntity<PublicAssistanceDTO> alertPart2(
+            @PathVariable UUID uuid,
+            @Valid @RequestBody(required = false) ScanAlertPart2RequestDTO request) {
         return ResponseEntity.ok(scanAlertService.processAndSendAlertPart2(uuid, request));
     }
 
