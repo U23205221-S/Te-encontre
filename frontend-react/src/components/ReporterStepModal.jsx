@@ -16,10 +16,14 @@ const ReporterStepModal = ({ alertUuid, onSuccess }) => {
     setLoading(true);
 
     try {
+      const trimmedDescription = form.encounterDescription.trim();
       let payload = {};
 
-      if (!isOmitted) {
-        const trimmedDescription = form.encounterDescription.trim();
+      if (isOmitted) {
+        if (trimmedDescription) {
+          payload = { encounterDescription: trimmedDescription };
+        }
+      } else {
         if (!form.dniReporter && !form.phoneReporter && !trimmedDescription) {
           setError('Completa al menos una breve descripción del encuentro o un dato de contacto (DNI o teléfono).');
           setLoading(false);
@@ -72,7 +76,7 @@ const ReporterStepModal = ({ alertUuid, onSuccess }) => {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="dniReporter" className="mb-1 block text-sm font-bold text-text-primary">
-                Tu DNI (Para validar tu identidad)
+                Tu DNI (Opcional)
               </label>
               <input
                 id="dniReporter"
@@ -135,7 +139,7 @@ const ReporterStepModal = ({ alertUuid, onSuccess }) => {
                 disabled={loading}
               >
                 {loading && <Loader2 className="h-5 w-5 animate-spin" />}
-                {loading ? 'Procesando...' : 'Confirmar mis datos'}
+                {loading ? 'Procesando...' : 'Enviar información y ver contactos'}
               </button>
 
               <button
@@ -144,7 +148,7 @@ const ReporterStepModal = ({ alertUuid, onSuccess }) => {
                 disabled={loading}
                 className="w-full rounded-xl py-3 font-bold text-text-body hover:bg-surface-muted transition-colors border-2 border-transparent hover:border-surface-border"
               >
-                Prefiero omitir y ver sus teléfonos
+                Omitir datos personales y ver contactos
               </button>
             </div>
           </form>
