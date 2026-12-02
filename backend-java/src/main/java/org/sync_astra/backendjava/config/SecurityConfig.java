@@ -1,6 +1,7 @@
 package org.sync_astra.backendjava.config;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -20,7 +21,9 @@ import org.sync_astra.backendjava.jwt.JwtAuthenticationFilter;
 import org.sync_astra.backendjava.jwt.JwtEntryPoint;
 
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
@@ -31,10 +34,28 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthFilter; // Lo crearemos en el próximo paso
     private final JwtEntryPoint jwtEntryPoint;
 
+    @Value("${app.frontend-url:}")
+    private String frontendUrl;
+
+    @Value("${app.cors.allowed-origins:}")
+    private String corsAllowedOrigins;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:5173", "http://localhost:5174", "http://localhost:5175", "http://localhost:4200" ,"https://qr-utp-rs.pages.dev"));
+        Set<String> allowedOrigins = new LinkedHashSet<>(List.of(
+                "http://localhost:5173",
+                "http://localhost:5174",
+                "http://localhost:5175",
+                "http://localhost:4200",
+                "https://qr-utp-rs.pages.dev"
+        ));
+        addOriginIfPresent(allowedOrigins, frontendUrl);
+        if (corsAllowedOrigins != null && !corsAllowedOrigins.isBlank()) {
+            Arrays.stream(corsAllowedOrigins.split(","))
+                    .forEach(origin -> addOriginIfPresent(allowedOrigins, origin));
+        }
+        configuration.setAllowedOrigins(List.copyOf(allowedOrigins));
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
@@ -42,6 +63,16 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
+    }
+
+    private void addOriginIfPresent(Set<String> origins, String rawOrigin) {
+        if (rawOrigin == null) {
+            return;
+        }
+        String normalized = rawOrigin.trim().replaceAll("/+$", "");
+        if (!normalized.isEmpty()) {
+            origins.add(normalized);
+        }
     }
 
     @Bean
